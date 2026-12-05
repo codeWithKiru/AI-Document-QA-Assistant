@@ -3,3 +3,17 @@ __pycache__/
 *.pyc
 .env
 .streamlit/secrets.toml
+# Python virtual environments
+venv/
+.venv/
+.venv311/
+
+# Environment variables
+.env
+
+# Python cache
+__pycache__/
+*.py[cod]
+
+# IDE files
+.vscode/

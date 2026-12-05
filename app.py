@@ -6,6 +6,7 @@ except RuntimeError:
     asyncio.set_event_loop(asyncio.new_event_loop())
 
 import streamlit as st
+import streamlit.components.v1 as components
 import time
 
 from io import BytesIO
@@ -26,6 +27,13 @@ from insights import generate_document_insights
 
 #st.write("LangChain Google GenAI:", langchain_google_genai.__version__)
 #st.write("Google GenAI:", google.genai.__version__)
+
+from knowledge_graph import (
+    create_knowledge_graph,
+    extract_relationships,
+    add_relationship,
+    retrieve_graph_context
+)
 
 st.set_page_config(
     page_title="AI Document Q&A Assistant",
@@ -142,6 +150,7 @@ with st.sidebar:
 
         st.session_state.uploaded = False
         st.session_state.vector_store = None
+        st.session_state.knowledge_graph = None
         st.session_state.total_documents = 0
         st.session_state.total_pages = 0
         st.session_state.total_chunks = 0
@@ -166,6 +175,32 @@ with st.sidebar:
 
                 pages = extract_text(uploaded_files)
                 chunks = split_text(pages)
+                # Build knowledge graph
+                graph = create_knowledge_graph()
+
+                for chunk in chunks:
+                    relationships = extract_relationships(
+                        chunk["text"],
+                        chunk["filename"],
+                        chunk["page"]
+                    )
+
+                    for item in relationships:
+                        add_relationship(
+                            graph,
+                            item["subject"],
+                            item["relation"],
+                            item["object"],
+                            item["filename"],
+                            item["page"]
+                        )
+
+                st.session_state.knowledge_graph = graph
+                
+                st.info(
+                    f"Knowledge Graph: {graph.number_of_nodes()} entities, "
+                    f"{graph.number_of_edges()} relationships"
+                )
                 vector_store = create_vector_store(chunks)
 
                 st.session_state.vector_store = vector_store
@@ -182,17 +217,17 @@ with st.sidebar:
                 else:
                     st.session_state.chat_title = f"{len(uploaded_files)} Documents"
 
-                st.session_state.suggested_questions = (
-                  generate_suggested_questions(chunks)
-                )
+                #st.session_state.suggested_questions = (
+                #  generate_suggested_questions(chunks)
+                #)
 
                 st.session_state.document_insights = (
                    generate_document_insights(chunks)
                 )
 
-                st.session_state.suggested_questions = []
+                #st.session_state.suggested_questions = []
 
-                st.session_state.document_insights = ""
+                #st.session_state.document_insights = ""
 
             st.success("✅ Documents processed successfully!")
             st.info("💬 Your documents are ready. You can now ask questions below.")
@@ -270,36 +305,129 @@ with st.sidebar:
 
                     st.rerun()
 
+
 # -------------------------------
-# Main Page
+# Main Page Header
 # -------------------------------
 
 st.title("🤖 AI Document Q&A Assistant")
 
+st.caption(
+    "Upload PDF documents, explore their knowledge graph, "
+    "and get AI-powered answers with source citations."
+)
+
 st.subheader(f"📂 {st.session_state.chat_title}")
 
-st.caption(
-    "Ask questions about your uploaded PDF documents using Gemini + FAISS."
-)
+
+
+# -------------------------------
+# Knowledge Graph Visualization
+# -------------------------------
+
+if st.session_state.uploaded and hasattr(st.session_state, "knowledge_graph"):
+
+    graph = st.session_state.knowledge_graph
+
+    with st.expander("🔗 View Knowledge Graph", expanded=False):
+
+        if graph.number_of_nodes() > 0:
+
+            dot = """
+            digraph KnowledgeGraph {
+                graph [
+                    rankdir=LR,
+                    splines=true,
+                    overlap=false,
+                    nodesep=0.6,
+                    ranksep=1.0,
+                    pad=0.4,
+                    bgcolor="transparent"
+                ];
+
+                node [
+                    shape=box,
+                    style="rounded,filled",
+                    fillcolor="#E8F1FA",
+                    color="#527A9B",
+                    fontname="Arial",
+                    fontsize=12,
+                    margin="0.18,0.12"
+                ];
+
+                edge [
+                    color="#78909C",
+                    fontname="Arial",
+                    fontsize=10,
+                    fontcolor="#455A64",
+                    arrowsize=0.8
+                ];
+            """
+
+            node_ids = {
+                node: f"node_{i}"
+                for i, node in enumerate(graph.nodes())
+            }
+
+            def escape_dot(value):
+                return (
+                    str(value)
+                    .replace("\\", "\\\\")
+                    .replace('"', '\\"')
+                    .replace("\n", " ")
+                )
+
+            # Add all nodes
+            for node, node_id in node_ids.items():
+                label = escape_dot(node)
+                dot += f'\n"{node_id}" [label="{label}"];'
+
+            # Add relationships
+            for subject, obj, data in graph.edges(data=True):
+
+                relation = escape_dot(data.get("relation", "related_to"))
+
+                dot += (
+                    f'\n"{node_ids[subject]}" -> "{node_ids[obj]}" '
+                    f'[label="{relation}"];'
+                )
+
+            dot += "\n}"
+
+            st.graphviz_chart(dot, use_container_width=True)
+
+            st.caption(
+                f"Showing {graph.number_of_nodes()} entities and "
+                f"{graph.number_of_edges()} relationships."
+            )
+
+        else:
+            st.info("No relationships found in the uploaded documents.")
+
+
 
 # -------------------------------
 # Dashboard
 # -------------------------------
 
-col1, col2, col3, col4 = st.columns(4)
+with st.container(border=True):
 
-col1.metric("📄 Documents", st.session_state.total_documents)
-col2.metric("📑 Pages", st.session_state.total_pages)
-col3.metric("🧩 Chunks", st.session_state.total_chunks)
+    st.subheader("📊 Document Dashboard")
 
-question_count = sum(
-    1 for msg in st.session_state.messages
-    if msg["role"] == "user"
-)
+    col1, col2, col3, col4 = st.columns(4)
 
-col4.metric("💬 Questions", question_count)
+    question_count = sum(
+        1 for msg in st.session_state.messages
+        if msg["role"] == "user"
+    )
+
+    col1.metric("📄 Documents", st.session_state.total_documents)
+    col2.metric("📑 Pages", st.session_state.total_pages)
+    col3.metric("🧩 Chunks", st.session_state.total_chunks)
+    col4.metric("💬 Questions", question_count)
 
 st.divider()
+
 
 # -------------------------------
 # AI Document Insights
@@ -368,13 +496,13 @@ col1, col2, col3, col4, col5 = st.columns(5)
 
 with col1:
 
-    if st.button("📄 Summarize", disabled=actions_disabled):
+    if st.button("📄 Summarize", disabled=actions_disabled, use_container_width=True):
 
         selected_prompt = "Summarize this document."
 
 with col2:
 
-    if st.button("💼 Extract Skills", disabled=actions_disabled):
+    if st.button("💼 Extract Skills", disabled=actions_disabled, use_container_width=True):
 
         selected_prompt = (
             "List all technical and soft skills mentioned in this document."
@@ -382,7 +510,7 @@ with col2:
 
 with col3:
 
-    if st.button("❓ Interview Questions", disabled=actions_disabled):
+    if st.button("❓ Interview Questions", disabled=actions_disabled, use_container_width=True):
 
         selected_prompt = (
             "Generate interview questions based on this document."
@@ -390,7 +518,7 @@ with col3:
 
 with col4:
 
-    if st.button("📌 Key Points", disabled=actions_disabled):
+    if st.button("📌 Key Points", disabled=actions_disabled, use_container_width=True):
 
         selected_prompt = (
             "What are the important key points in this document?"
@@ -398,7 +526,7 @@ with col4:
 
 with col5:
 
-    if st.button("📝 Generate Quiz", disabled=actions_disabled):
+    if st.button("📝 Generate Quiz", disabled=actions_disabled, use_container_width=True):
 
         selected_prompt = (
             "Generate 5 quiz questions from this document."
@@ -456,7 +584,7 @@ if question:
                 "time": current_time
             }
         )
-        st.rerun()
+        #st.rerun()
 
         with st.chat_message("user"):
 
@@ -471,12 +599,21 @@ if question:
                 question
             )
 
+            graph_context = retrieve_graph_context(
+                st.session_state.knowledge_graph,
+                question
+            )
+            with st.expander("🔍 Retrieved Graph Context"):
+                for item in graph_context:
+                    st.write(item)
+
         with st.spinner("🤖 Generating answer..."):
 
             answer = generate_answer(
                 question,
                 sources,
-                st.session_state.messages
+                st.session_state.messages,
+                graph_context=graph_context
             )
 
         assistant_time = datetime.now().strftime("%I:%M %p")
@@ -538,6 +675,25 @@ if question:
 
                     st.divider()
 
+                    # Automatically scroll to the latest chat response
+        components.html(
+            """
+            <script>
+                const messages = window.parent.document.querySelectorAll(
+                    '[data-testid="stChatMessage"]'
+                );
+
+                if (messages.length > 0) {
+                    messages[messages.length - 1].scrollIntoView({
+                        behavior: "smooth",
+                        block: "end"
+                    });
+                }
+            </script>
+            """,
+            height=1
+        )
+
 # -------------------------------
 # Download Chat
 # -------------------------------
@@ -587,4 +743,7 @@ if st.session_state.messages:
         )
 
     st.divider()
-    st.caption("Built with ❤️ using Streamlit • Google Gemini • FAISS")
+    st.caption(
+        "Built with ❤️ using Streamlit • Google Gemini • "
+        "Hybrid Search • Cross-Encoder Reranking • Knowledge Graph"
+    )

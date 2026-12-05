@@ -1,178 +1,134 @@
-# 🤖 AI Document Q&A Assistant
+# AI Document Q&A Assistant
 
-An AI-powered Document Question Answering application that enables users to upload PDF documents and ask questions in natural language. The application leverages **Retrieval-Augmented Generation (RAG)** with **Google Gemini**, **LangChain**, and **FAISS** to provide accurate, context-aware answers based on the uploaded documents.
+An AI-powered PDF question-answering application built with Streamlit and Google Gemini. It combines semantic search, BM25 keyword search, reciprocal rank fusion, cross-encoder reranking, and a knowledge graph to retrieve relevant document information and generate cited answers.
 
----
+## Features
 
-## 🚀 Live Demo
+- Upload and process one or more PDF documents.
+- Extract PDF text and split it into chunks.
+- Generate embeddings with Google Gemini.
+- Perform hybrid retrieval using semantic search and BM25 keyword search.
+- Combine retrieval rankings using Reciprocal Rank Fusion (RRF).
+- Rerank retrieved chunks with a Cross-Encoder.
+- Extract entities and relationships to build a NetworkX knowledge graph.
+- Retrieve related graph context for questions.
+- Generate answers with Google Gemini and show source filename/page references.
+- Generate AI-powered document insights.
+- Maintain chat history and export conversations as TXT or PDF.
 
-🌐 **Live Application:**  
-https://ai-document-app-assistant-2mry2pqbf9jmnzvfzudnjy.streamlit.app
+## Architecture
 
-💻 **GitHub Repository:**  
-https://github.com/codeWithKiru/AI-Document-QA-Assistant
+1. **PDF processing:** Extract text from uploaded PDFs and split it into chunks with source metadata.
+2. **Embedding and indexing:** Create Gemini embeddings and store document vectors in an in-memory vector store.
+3. **Hybrid retrieval:** Run semantic similarity search and BM25 keyword retrieval, then combine rankings with RRF.
+4. **Reranking:** Use a Cross-Encoder to rerank candidate chunks for the current question.
+5. **Knowledge graph:** Extract entity relationships from document chunks and store them in a NetworkX directed graph.
+6. **Answer generation:** Pass retrieved document chunks, relevant graph context, and conversation history to Gemini. Display source references with the answer.
 
----
+> This is a graph-enhanced RAG application inspired by knowledge-augmented generation approaches. It is not an implementation of the complete KAG framework.
 
-## 📌 Project Overview
+## Tech Stack
 
-This application simplifies document analysis by allowing users to interact with PDF documents through an AI-powered chat interface. Instead of manually searching through lengthy documents, users can ask questions, generate summaries, extract key insights, and receive intelligent responses grounded in the document content.
+- Python
+- Streamlit
+- Google Gemini API
+- LangChain
+- InMemoryVectorStore
+- BM25 (`rank-bm25`)
+- Sentence Transformers / Cross-Encoder
+- NetworkX
+- ReportLab
 
----
-
-## ✨ Features
-
-| Feature | Description |
-|---------|-------------|
-| 📄 PDF Upload | Upload one or multiple PDF documents |
-| 🤖 AI Chat | Ask questions about uploaded documents |
-| 🔍 RAG Pipeline | Retrieves relevant document context before generating answers |
-| 🧠 Semantic Search | Uses FAISS for efficient vector similarity search |
-| 💡 Suggested Questions | Generates intelligent follow-up questions |
-| ⚡ Quick AI Actions | Summarize, Quiz, Skills, Interview Questions & Key Points |
-| 📊 Document Insights | Provides AI-generated document analysis |
-| 💬 Chat History | Maintains conversation history |
-| 📥 Export Chat | Download chat as TXT or PDF |
-| 🔄 CI/CD | Automated workflow using GitHub Actions |
-
----
-
-## 🛠️ Tech Stack
-
-| Category | Technologies |
-|----------|--------------|
-| Frontend | Streamlit |
-| Backend | Python |
-| AI Model | Google Gemini |
-| Framework | LangChain |
-| Vector Database | FAISS |
-| PDF Processing | PyPDF |
-| Utilities | ReportLab, python-dotenv |
-| Version Control | Git & GitHub |
-| Deployment | Streamlit Community Cloud |
-| Automation | GitHub Actions |
-
----
-
-## 🏗️ Workflow
-
-```text
-PDF Upload
-      │
-      ▼
-Text Extraction
-      │
-      ▼
-Text Chunking
-      │
-      ▼
-Embedding Generation
-      │
-      ▼
-FAISS Vector Store
-      │
-User Question
-      │
-      ▼
-Similarity Search
-      │
-      ▼
-Relevant Context
-      │
-      ▼
-Google Gemini
-      │
-      ▼
-AI Response
-```
-
----
-
-## 📸 Screenshots
-
-### Home Page
-![](screenshots/home-page.png)
-
-### Dashboard
-![](screenshots/new-chat-dashboard.png)
-
-### Document Uploaded
-![](screenshots/document-uploaded.png)
-
-### Quick AI Actions
-![](screenshots/quick-ai-actions.png)
-
-### Export Chat
-![](screenshots/export-chat.png)
-
-### Recent Chat History
-![](screenshots/recent-chat-history.png)
-
----
-
-## 📂 Project Structure
+## Project Structure
 
 ```text
 AI-Document-QA-Assistant/
-│── .github/
-│── screenshots/
-│── app.py
-│── gemini_service.py
-│── rag.py
-│── pdf_reader.py
-│── text_splitter.py
-│── suggestions.py
-│── insights.py
-│── requirements.txt
-│── README.md
+├── app.py
+├── pdf_reader.py
+├── text_splitter.py
+├── rag.py
+├── gemini_service.py
+├── knowledge_graph.py
+├── insights.py
+├── suggestions.py
+├── requirements.txt
+├── .env
+└── README.md
 ```
 
----
+## Setup
 
-## ⚙️ Installation
+### 1. Clone the repository
 
 ```bash
-git clone https://github.com/codeWithKiru/AI-Document-QA-Assistant.git
-
+git clone <your-repository-url>
 cd AI-Document-QA-Assistant
+```
 
+### 2. Create and activate a virtual environment
+
+Windows:
+
+```bash
+python -m venv venv
+venv\Scripts\activate
+```
+
+macOS / Linux:
+
+```bash
+python3 -m venv venv
+source venv/bin/activate
+```
+
+### 3. Install dependencies
+
+```bash
+python -m pip install --upgrade pip
 pip install -r requirements.txt
 ```
 
-Create a `.env` file:
+The Cross-Encoder model may download the first time it is used, so the initial startup can take longer.
+
+### 4. Configure the Gemini API key
+
+Create a `.env` file in the project root:
 
 ```env
-GOOGLE_API_KEY=YOUR_GEMINI_API_KEY
+GOOGLE_API_KEY=your_gemini_api_key
 ```
 
-Run the application:
+Do not commit `.env` or publish your API key. Add `.env` and `venv/` to `.gitignore`.
+
+### 5. Run the application
 
 ```bash
-streamlit run app.py
+python -m streamlit run app.py
 ```
 
----
+Open the local URL shown in the terminal.
 
-## 🚀 Future Enhancements
+## Usage
 
-- OCR support for scanned PDFs
-- Support for DOCX and PPTX files
-- User authentication
-- Multi-language document support
-- Conversation memory
-- Cloud-based vector database integration
+1. Upload one or more PDF files in the sidebar.
+2. Select **Process Documents** and wait for processing to finish.
+3. Review the document dashboard, AI insights, and knowledge graph.
+4. Ask questions using the chat input or Quick AI Actions.
+5. Expand **Retrieved Sources** to inspect the supporting document excerpts and page references.
+6. Export the conversation as a TXT or PDF file when needed.
 
----
+## Notes and Limitations
 
-## 👩‍💻 Author
+- The current vector store is `InMemoryVectorStore`; indexed vectors are held in application memory and are not persisted between app restarts.
+- FAISS is not used in the current implementation.
+- Gemini API usage is subject to the quota and rate limits of the configured API account.
+- The quality of answers and graph relationships depends on PDF text extraction, chunking, retrieval, and model output.
+- Upload only documents you are permitted to process. Avoid exposing confidential documents or API keys.
 
-**Kiruthika M E**
+## Future Improvements
 
-- **GitHub:** https://github.com/codeWithKiru
-- **LinkedIn:** https://www.linkedin.com/in/kiruthika-m-e-83a521276
+- Persistent vector storage.
+- More robust multi-document source filtering.
+- Improved graph exploration and relationship disambiguation.
+- Automated evaluation of retrieval quality and answer faithfulness.
 
----
-
-## ⭐ Support
-
-If you found this project useful, consider giving it a **⭐ Star** on GitHub. Your support and feedback are always appreciated!
