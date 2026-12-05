@@ -131,16 +131,15 @@ Document text:
 
 
 def retrieve_graph_context(graph, question):
-    """Retrieve relevant relationships within two hops."""
+    """Retrieve relevant graph relationships using two-hop traversal."""
 
     stop_words = {
         "what", "how", "why", "when", "where", "which",
         "the", "and", "for", "with", "from", "does",
         "did", "are", "is", "was", "were", "can",
-        "could", "used", "use", "explain", "describe","project", "projects",
-        "application", "applications",
-        "document", "documents",
-        "described", "support"
+        "could", "used", "use", "explain", "describe",
+        "project", "projects", "application", "applications",
+        "document", "documents", "described", "support"
     }
 
     question_words = {
@@ -150,7 +149,8 @@ def retrieve_graph_context(graph, question):
         and word.lower().strip(".,?!:;()") not in stop_words
     }
 
-    matched_nodes = set()
+    # Find graph nodes matching the question
+    matched_nodes = {}
 
     for node in graph.nodes():
         node_words = {
@@ -158,53 +158,63 @@ def retrieve_graph_context(graph, question):
             for word in node.split()
         }
 
-        node_text = node.lower()
+        overlap = question_words.intersection(node_words)
 
-        if node_text in question.lower() or question_words.intersection(node_words):
-            matched_nodes.add(node)
+        if node.lower() in question.lower() or overlap:
+            matched_nodes[node] = len(overlap) + 1
 
-    frontier = set(matched_nodes)
+    # Traverse up to two hops from matched nodes
     visited = set(matched_nodes)
-    relevant_edges = set()
+    frontier = set(matched_nodes)
+    relevant_edges = {}
 
-    for _ in range(2):
+    for hop in range(1, 3):
         next_frontier = set()
 
         for node in frontier:
+            neighbors = (
+                list(graph.successors(node))
+                + list(graph.predecessors(node))
+            )
 
-            for neighbor in graph.successors(node):
-                relevant_edges.add((node, neighbor))
-                if neighbor not in visited:
-                    next_frontier.add(neighbor)
+            for neighbor in neighbors:
+                if graph.has_edge(node, neighbor):
+                    subject, obj = node, neighbor
+                else:
+                    subject, obj = neighbor, node
 
-            for neighbor in graph.predecessors(node):
-                relevant_edges.add((neighbor, node))
+                edge_key = (subject, obj)
+
+                if edge_key not in relevant_edges:
+                    relevant_edges[edge_key] = {
+                        "hop": hop,
+                        "seed_score": matched_nodes.get(node, 1)
+                    }
+
                 if neighbor not in visited:
                     next_frontier.add(neighbor)
 
         visited.update(next_frontier)
         frontier = next_frontier
 
+    # Rank relationships, giving priority to closer connections
     scored_results = []
 
-    for subject, obj in relevant_edges:
+    for (subject, obj), details in relevant_edges.items():
         data = graph.get_edge_data(subject, obj)
 
-        relationship_text = (
-            f"{subject} {data['relation']} {obj}"
-        ).lower()
-
-        score = sum(
-            1 for word in question_words
-            if word in relationship_text
+        relationship = (
+            f"{subject} --{data.get('relation', 'related_to')}--> {obj}"
         )
 
-        if score > 0:
-            scored_results.append((
-                score,
-                f"{subject} --{data['relation']}--> {obj} "
-                f"(Source: {data['filename']}, Page: {data['page']})"
-            ))
+        score = details["seed_score"] / details["hop"]
+
+        scored_results.append((
+            score,
+            f"{relationship} "
+            f"(Source: {data.get('filename', 'Unknown')}, "
+            f"Page: {data.get('page', 'Unknown')})"
+        ))
 
     scored_results.sort(key=lambda item: item[0], reverse=True)
 

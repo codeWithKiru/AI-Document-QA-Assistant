@@ -28,7 +28,11 @@ def create_vector_store(chunks):
         documents.append(
             Document(
                 page_content=chunk["text"],
-                metadata={"filename": chunk["filename"], "page": chunk["page"]},
+                metadata={
+                    "chunk_id": chunk["chunk_id"],
+                    "filename": chunk["filename"],
+                    "page": chunk["page"]
+                },
             )
         )
 
@@ -36,7 +40,7 @@ def create_vector_store(chunks):
     vector_store = InMemoryVectorStore.from_documents(documents, embeddings)
 
     bm25_retriever = BM25Retriever.from_documents(documents)
-    bm25_retriever.k = 3
+    bm25_retriever.k = 10
 
     vector_store.all_chunks = chunks
     vector_store.bm25_retriever = bm25_retriever
@@ -44,10 +48,10 @@ def create_vector_store(chunks):
     return vector_store
 
 
-def retrieve_chunks(vector_store, question, k=3):
+def retrieve_chunks_with_stages(vector_store, question, k=3):
 
     # Semantic search
-    vector_docs = vector_store.similarity_search(question, k=k)
+    vector_docs = vector_store.similarity_search(question, k=10)
 
     # Keyword search
     bm25_docs = vector_store.bm25_retriever.invoke(question)
@@ -57,17 +61,37 @@ def retrieve_chunks(vector_store, question, k=3):
     documents = {}
 
     for rank, doc in enumerate(vector_docs):
-        key = (doc.metadata["filename"], doc.metadata["page"], doc.page_content)
+        key = doc.metadata["chunk_id"]
         scores[key] = scores.get(key, 0) + 1 / (60 + rank + 1)
         documents[key] = doc
 
     for rank, doc in enumerate(bm25_docs):
-        key = (doc.metadata["filename"], doc.metadata["page"], doc.page_content)
+        key = doc.metadata["chunk_id"]
         scores[key] = scores.get(key, 0) + 1 / (60 + rank + 1)
         documents[key] = doc
 
-    # Sort by RRF score
+    # RRF ranking before reranking
     ranked_keys = sorted(scores, key=scores.get, reverse=True)
+
+    def format_document(key):
+        doc = documents[key]
+
+        return {
+            "chunk_id": doc.metadata["chunk_id"],
+            "filename": doc.metadata["filename"],
+            "page": doc.metadata["page"],
+            "text": doc.page_content
+        }
+
+    rrf_results = [
+        format_document(key) for key in ranked_keys
+    ]
+
+    if not ranked_keys:
+        return {
+            "rrf": [],
+            "reranked": []
+        }
 
     # Prepare question-document pairs
     rerank_pairs = [
@@ -78,22 +102,30 @@ def retrieve_chunks(vector_store, question, k=3):
     # Cross-encoder reranking
     rerank_scores = reranker.predict(rerank_pairs)
 
-    # Sort documents by reranking scores
-    reranked_results = sorted(
-        zip(rerank_scores, ranked_keys),
-        key=lambda x: x[0],
-        reverse=True
+    reranked_keys = [
+        key for score, key in sorted(
+            zip(rerank_scores, ranked_keys),
+            key=lambda x: x[0],
+            reverse=True
+        )
+    ]
+
+    reranked_results = [
+        format_document(key) for key in reranked_keys[:k]
+    ]
+
+    return {
+        "rrf": rrf_results,
+        "reranked": reranked_results
+    }
+
+
+def retrieve_chunks(vector_store, question, k=3):
+
+    results = retrieve_chunks_with_stages(
+        vector_store,
+        question,
+        k
     )
 
-    retrieved = []
-
-    for score, key in reranked_results[:k]:
-        doc = documents[key]
-
-        retrieved.append({
-            "filename": doc.metadata["filename"],
-            "page": doc.metadata["page"],
-            "text": doc.page_content
-        })
-
-    return retrieved
+    return results["reranked"][:k]

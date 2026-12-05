@@ -19,6 +19,59 @@ llm = ChatGoogleGenerativeAI(
 )
 
 
+def rewrite_followup_question(question, chat_history=None):
+
+    if not chat_history:
+        return question
+
+    history = ""
+
+    for message in chat_history[-6:]:
+        role = "User" if message["role"] == "user" else "Assistant"
+        history += f"{role}: {message['content']}\n"
+
+    prompt = f"""
+You are a query rewriting assistant.
+
+Your task is to convert the current question into a standalone
+question using the conversation history.
+
+Rules:
+1. Preserve the original meaning.
+2. Resolve references such as "it", "they", "them", and "those".
+3. Do not answer the question.
+4. If the question is already standalone, return it unchanged.
+5. Return only the rewritten question.
+
+CONVERSATION HISTORY:
+{history}
+
+CURRENT QUESTION:
+{question}
+
+STANDALONE QUESTION:
+"""
+
+    try:
+        response = llm.invoke(prompt)
+        content = response.content
+
+        if isinstance(content, list):
+            content = "\n".join(
+                item if isinstance(item, str)
+                else item.get("text", "")
+                for item in content
+                if isinstance(item, (str, dict))
+            )
+
+        rewritten_question = str(content).strip()
+
+        return rewritten_question or question
+
+    except Exception:
+        return question
+
+
 def generate_answer(question, chunks, chat_history=None, graph_context=None):
     graph_information = "\n".join(graph_context or [])
     context = "\n\n".join(
@@ -94,3 +147,103 @@ ANSWER:
 
     except Exception as e:
         return f"⚠️ Gemini API Error:\n\n{str(e)}"
+
+
+
+def verify_answer_grounding(question, answer, chunks, graph_context=None):
+    context = "\n\n".join(
+        [
+            f"Source: {chunk['filename']} | Page: {chunk['page']}\n{chunk['text']}"
+            for chunk in chunks
+        ]
+    )
+
+    graph_information = "\n".join(graph_context or [])
+
+    verification_prompt = f"""
+You are a strict RAG answer-grounding evaluator.
+
+Evaluate the generated answer using the retrieved document context.
+
+Choose exactly ONE status:
+
+SUPPORTED:
+All important factual claims in the answer are supported
+by the retrieved document context.
+
+UNSUPPORTED:
+The answer contains factual claims that contradict the
+retrieved document context or introduce unsupported facts.
+
+NOT_FOUND_IN_CONTEXT:
+The answer explicitly states that the requested information
+could not be found in the retrieved context, without inventing
+an answer.
+
+UNCERTAIN:
+There is insufficient evidence to determine whether the
+answer is supported.
+
+Rules:
+1. Evaluate factual claims, not just citation presence.
+2. Document context is the primary evidence.
+3. Knowledge graph information is supporting context only.
+4. Do not treat a correct abstention as an unsupported answer.
+5. Do not assume information is absent from the entire PDF
+   merely because it is absent from the retrieved chunks.
+6. Do not mark an answer SUPPORTED merely because it contains
+   a citation.
+7. If the answer mixes supported and unsupported factual claims,
+   choose UNSUPPORTED.
+8. If the answer states that the information requested
+   in the current question is not mentioned in the documents,
+   return NOT_FOUND_IN_CONTEXT, even if it includes other
+   supported background information.
+
+CURRENT QUESTION:
+{question}
+
+DOCUMENT CONTEXT:
+{context}
+
+KNOWLEDGE GRAPH:
+{graph_information}
+
+GENERATED ANSWER:
+{answer}
+
+Return exactly:
+STATUS: one of SUPPORTED, UNSUPPORTED,
+NOT_FOUND_IN_CONTEXT, UNCERTAIN
+
+REASON: Brief explanation.
+"""
+
+    try:
+        response = llm.invoke(verification_prompt)
+        result = response.content
+
+        if isinstance(result, list):
+            result = "\n".join(
+                item if isinstance(item, str)
+                else item.get("text", "")
+                for item in result
+                if isinstance(item, (str, dict))
+            )
+
+        result = str(result).strip()
+
+        import re
+
+        match = re.search(
+            r"STATUS:\s*(SUPPORTED|UNSUPPORTED|NOT_FOUND_IN_CONTEXT|UNCERTAIN)\b",
+            result,
+            re.IGNORECASE
+        )
+
+        status = match.group(1).upper() if match else "UNCERTAIN"
+
+        return status, result
+
+    except Exception as e:
+        return "CHECK_FAILED", str(e)

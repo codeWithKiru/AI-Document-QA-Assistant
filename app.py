@@ -18,7 +18,8 @@ from reportlab.lib.styles import getSampleStyleSheet
 from pdf_reader import extract_text
 from text_splitter import split_text
 from rag import create_vector_store, retrieve_chunks
-from gemini_service import generate_answer
+from evaluation import evaluate_retrieval
+from gemini_service import generate_answer, rewrite_followup_question, verify_answer_grounding
 from suggestions import generate_suggested_questions
 from insights import generate_document_insights
 
@@ -425,9 +426,112 @@ with st.container(border=True):
     col2.metric("📑 Pages", st.session_state.total_pages)
     col3.metric("🧩 Chunks", st.session_state.total_chunks)
     col4.metric("💬 Questions", question_count)
+    if st.session_state.uploaded:
+        with st.expander("🔎 Inspect All Indexed Chunks"):
+            for chunk in st.session_state.vector_store.all_chunks:
+                st.markdown(f"**{chunk['chunk_id']}**")
+                st.write(chunk["text"])
+                st.divider()
 
 st.divider()
 
+# -------------------------------
+# RAG Retrieval Evaluation
+# -------------------------------
+
+if "evaluation_results" not in st.session_state:
+    st.session_state.evaluation_results = None
+
+if st.session_state.uploaded:
+
+    with st.container(border=True):
+
+        st.subheader("🧪 RAG Retrieval Evaluation")
+
+        if st.button("▶ Run Benchmark Evaluation"):
+
+            with st.spinner("Evaluating retrieval performance..."):
+
+                try:
+                    st.session_state.evaluation_results = evaluate_retrieval(
+                        st.session_state.vector_store,
+                        dataset_path="evaluation_dataset.json",
+                        k=3
+                    )
+
+                except Exception as error:
+                    st.error(f"Evaluation failed: {error}")
+
+        if st.session_state.evaluation_results is not None:
+
+            results = st.session_state.evaluation_results
+            summary = results["summary"]
+
+            st.markdown("**RRF — Before Reranking**")
+
+            col1, col2, col3 = st.columns(3)
+
+            col1.metric(
+                "Recall@3",
+                f"{summary['rrf']['recall_at_k']:.2%}"
+            )
+            col2.metric(
+                "Precision@3",
+                f"{summary['rrf']['precision_at_k']:.2%}"
+            )
+            col3.metric(
+                "MRR@3",
+                f"{summary['rrf']['mrr_at_k']:.2%}"
+            )
+
+            st.markdown("**Cross-Encoder — After Reranking**")
+
+            col1, col2, col3 = st.columns(3)
+
+            col1.metric(
+                "Recall@3",
+                f"{summary['reranked']['recall_at_k']:.2%}"
+            )
+            col2.metric(
+                "Precision@3",
+                f"{summary['reranked']['precision_at_k']:.2%}"
+            )
+            col3.metric(
+                "MRR@3",
+                f"{summary['reranked']['mrr_at_k']:.2%}"
+            )
+
+            st.caption(
+                f"Benchmark questions evaluated: {results['total_questions']}"
+            )
+
+            st.subheader("📋 Detailed Evaluation Results")
+
+            for item in results["results"]:
+
+                with st.expander(f"{item['id']} — {item['question']}"):
+
+                    st.markdown("**RRF — Before Reranking**")
+
+                    col1, col2, col3 = st.columns(3)
+
+                    col1.metric("Recall@3", f"{item['rrf']['recall_at_k']:.2%}")
+                    col2.metric("Precision@3", f"{item['rrf']['precision_at_k']:.2%}")
+                    col3.metric("MRR@3", f"{item['rrf']['mrr_at_k']:.2%}")
+
+                    st.write("Retrieved Chunk IDs:", item["rrf_retrieved_ids"])
+
+                    st.divider()
+
+                    st.markdown("**Cross-Encoder — After Reranking**")
+
+                    col1, col2, col3 = st.columns(3)
+
+                    col1.metric("Recall@3", f"{item['reranked']['recall_at_k']:.2%}")
+                    col2.metric("Precision@3", f"{item['reranked']['precision_at_k']:.2%}")
+                    col3.metric("MRR@3", f"{item['reranked']['mrr_at_k']:.2%}")
+
+                    st.write("Retrieved Chunk IDs:", item["reranked_retrieved_ids"])
 
 # -------------------------------
 # AI Document Insights
@@ -472,6 +576,7 @@ for message in st.session_state.messages:
                         st.caption(
                             f"Page {source.get('page','Unknown')}"
                         )
+                        st.caption(f"Chunk ID: {source.get('chunk_id', 'Not available')}")
 
                         st.write(
                             source.get("text", "")
@@ -594,14 +699,19 @@ if question:
 
         with st.spinner("🔍 Searching document..."):
 
+            rewritten_question = rewrite_followup_question(
+                question,
+                st.session_state.messages[:-1]
+            )
+
             sources = retrieve_chunks(
                 st.session_state.vector_store,
-                question
+                rewritten_question
             )
 
             graph_context = retrieve_graph_context(
                 st.session_state.knowledge_graph,
-                question
+                rewritten_question
             )
             with st.expander("🔍 Retrieved Graph Context"):
                 for item in graph_context:
@@ -615,6 +725,55 @@ if question:
                 st.session_state.messages,
                 graph_context=graph_context
             )
+
+            # Hallucination Detection
+            verification_status, verification_details = verify_answer_grounding(
+                question,
+                answer,
+                sources,
+                graph_context=graph_context
+            )
+
+                    # -------------------------------
+        # Citation Verification
+        # -------------------------------
+
+        valid_citations = {
+            (source["filename"], str(source["page"]))
+            for source in sources
+        }
+
+        verified = any(
+            f"{filename}, page {page}".lower() in answer.lower()
+            or f"{filename}, page: {page}".lower() in answer.lower()
+            for filename, page in valid_citations
+        )
+
+        if verified:
+            st.success("✅ Citations verified against retrieved sources.")
+        else:
+            st.warning(
+                "⚠️ No matching source citation found. "
+                "Please verify the answer using the retrieved sources."
+            )
+
+        
+            # Display Hallucination Detection Result
+            if verification_status == "SUPPORTED":
+                st.success("✅ Answer grounding check passed.")
+
+            elif verification_status == "UNSUPPORTED":
+                st.error("⚠️ Unsupported claims detected in the answer.")
+
+            elif verification_status == "NOT_FOUND_IN_CONTEXT":
+                st.info("ℹ️ Requested information was not found in the retrieved context.")
+
+            elif verification_status == "UNCERTAIN":
+                st.warning("⚠️ Could not confidently verify the answer.")
+
+            else:
+                st.warning("⚠️ Answer grounding check failed.")
+
 
         assistant_time = datetime.now().strftime("%I:%M %p")
 
@@ -664,6 +823,7 @@ if question:
                         st.caption(
                             f"Page {source.get('page', 'Unknown')}"
                         )
+                        st.caption(f"Chunk ID: {source.get('chunk_id', 'Not available')}")
 
                         st.write(
                             source.get("text", "")

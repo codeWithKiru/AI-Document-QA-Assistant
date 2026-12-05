@@ -1,0 +1,51 @@
+{
+  "dataset_name": "AI Document Q&A Retrieval Benchmark",
+  "version": "1.0",
+  "questions": [
+    {
+      "id": "Q1",
+      "question": "Which programming languages and tools are listed in the resume?",
+      "expected_answer": "Python, SQL, Git, FastAPI, Jenkins, Jira, LangChain, LlamaIndex and other listed AI and development tools.",
+      "relevant_chunk_ids": [
+        "Akshaya_Resume_1794749335394_Avula Akshaya Madhuri.pdf_p1_c2",
+        "Akshaya_Resume_1794749335394_Avula Akshaya Madhuri.pdf_p1_c3"
+      ]
+    },
+    {
+      "id": "Q2",
+      "question": "Which machine learning algorithms are mentioned in the resume?",
+      "expected_answer": "XGBoost and Random Forest.",
+      "relevant_chunk_ids": [
+        "Akshaya_Resume_1794749335394_Avula Akshaya Madhuri.pdf_p1_c2",
+        "Akshaya_Resume_1794749335394_Avula Akshaya Madhuri.pdf_p1_c3",
+        "Akshaya_Resume_1794749335394_Avula Akshaya Madhuri.pdf_p1_c5",
+        "Akshaya_Resume_1794749335394_Avula Akshaya Madhuri.pdf_p1_c8"
+      ]
+    },
+    {
+      "id": "Q3",
+      "question": "What GenAI application was developed at Bosch?",
+      "expected_answer": "A GenAI-powered engineering assistant using LangChain, RAG, vector embeddings and LLM-based summarization.",
+      "relevant_chunk_ids": [
+        "Akshaya_Resume_1794749335394_Avula Akshaya Madhuri.pdf_p1_c4"
+      ]
+    },
+    {
+      "id": "Q4",
+      "question": "How was SHAP used in the candidate's work?",
+      "expected_answer": "SHAP was used for model interpretability and to explain predictive classification models for identifying high-risk anomaly scenarios.",
+      "relevant_chunk_ids": [
+        "Akshaya_Resume_1794749335394_Avula Akshaya Madhuri.pdf_p1_c5",
+        "Akshaya_Resume_1794749335394_Avula Akshaya Madhuri.pdf_p1_c8"
+      ]
+    },
+    {
+      "id": "Q5",
+      "question": "What tasks does the Generative AI-Based Engineering Knowledge Assistant perform?",
+      "expected_answer": "Intelligent document retrieval, LLM-based summarization, root-cause insight generation and automated question-answering.",
+      "relevant_chunk_ids": [
+        "Akshaya_Resume_1794749335394_Avula Akshaya Madhuri.pdf_p1_c7"
+      ]
+    }
+  ]
+}
