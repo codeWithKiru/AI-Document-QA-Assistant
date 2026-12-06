@@ -6,6 +6,17 @@ An intelligent, graph-enhanced Retrieval-Augmented Generation (RAG) application 
 
 Built with **Streamlit, Google Gemini, LangChain, and NetworkX**, the application combines semantic retrieval, keyword search, Reciprocal Rank Fusion (RRF), Cross-Encoder reranking, and knowledge graph context to improve document retrieval and generate source-supported answers.
 
+## Application Screenshots
+
+### Application Home Page
+![Application Home](screenshots/app_home.png)
+
+### Knowledge Graph Visualization
+![Knowledge Graph](screenshots/knowledge_graph.png)
+
+### Question Answering with Source Citations
+![Q&A with Citations](screenshots/qa_with_citations.png)
+
 ## Key Features
 
 ### Document Processing
