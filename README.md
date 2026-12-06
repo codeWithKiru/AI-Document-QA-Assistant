@@ -1,6 +1,4 @@
 # AI Document Q&A Assistant
-- Grounding verification using Gemini as an LLM judge.
-- Citation verification by matching source filenames and page numbers against retrieved documents.
 
 🚀 Live Demo – https://ai-document-app-assistant-2mry2pqbf9jmnzvfzudnjy.streamlit.app/
 
@@ -44,6 +42,8 @@ Built with **Streamlit, Google Gemini, LangChain, and NetworkX**, the applicatio
 - Combine retrieved document chunks, graph context, and conversation history.
 - Display source filename and page references.
 - Verify answer grounding and citation references.
+- Grounding verification using Gemini as an LLM judge.
+- Citation verification by matching source filenames and page numbers against retrieved documents.
 
 ### Additional Features
 - AI-generated document insights.
@@ -126,8 +126,6 @@ The following results compare retrieval performance before and after Cross-Encod
 | Precision@3 | 33.33% | 60% |
 | MRR@3 | 70% | 86.67% |
 
-Note: These results are based on a five-question benchmark using one PDF. They demonstrate observed improvements in this evaluation and should not be interpreted as general performance guarantees.
-
 **Observations:**
 - Recall@3 improved, indicating that more relevant chunks appeared in the top three results.
 - Precision@3 improved, indicating better relevance among the retrieved results.
@@ -158,9 +156,14 @@ Note: These results are based on a five-question benchmark using one PDF. They d
 ```text
 AI-Document-QA-Assistant/
 │
+├── .devcontainer/
 ├── .github/
 │   └── workflows/
 │       └── python-ci.yml
+├── screenshots/
+│   ├── app_home.png
+│   ├── knowledge_graph.png
+│   └── qa_with_citations.png
 │
 ├── app.py
 ├── pdf_reader.py
@@ -170,16 +173,14 @@ AI-Document-QA-Assistant/
 ├── knowledge_graph.py
 ├── insights.py
 ├── suggestions.py
-│
 ├── evaluation.py
 ├── evaluation_dataset.json
-│
 ├── test_knowledge_graph.py
 ├── test_reranker.py
-│
 ├── check_models.py
 ├── models.txt
 ├── requirements.txt
+├── .env.example
 ├── .gitignore
 └── README.md
 ```
@@ -220,14 +221,23 @@ The Cross-Encoder model may download automatically the first time it is used.
 
 ### 4. Configure the Gemini API key
 
-Create a `.env` file in the project root:
+Copy the `.env.example` file to `.env`:
+
+**Windows (PowerShell):**
+```powershell
+Copy-Item .env.example .env
+```
+**Mac/Linux:**
+```bash
+cp .env.example .env
+
+Open the `.env` file and replace the placeholder with your own Gemini API key:
 
 ```env
 GOOGLE_API_KEY=your_gemini_api_key
-```
 
 Keep your API key private. Never commit your `.env` file or expose credentials in source code.
-
+```
 ### 5. Run the application
 
 ```bash
