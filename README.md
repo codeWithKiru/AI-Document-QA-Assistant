@@ -1,48 +1,150 @@
 # AI Document Q&A Assistant
 
-An AI-powered PDF question-answering application built with Streamlit and Google Gemini. It combines semantic search, BM25 keyword search, reciprocal rank fusion, cross-encoder reranking, and a knowledge graph to retrieve relevant document information and generate cited answers.
+An intelligent, graph-enhanced Retrieval-Augmented Generation (RAG) application that allows users to upload PDF documents and ask questions using natural language.
 
-## Features
+Built with **Streamlit, Google Gemini, LangChain, and NetworkX**, the application combines semantic retrieval, keyword search, Reciprocal Rank Fusion (RRF), Cross-Encoder reranking, and knowledge graph context to improve document retrieval and generate source-supported answers.
 
-- Upload and process one or more PDF documents.
-- Extract PDF text and split it into chunks.
-- Generate embeddings with Google Gemini.
-- Perform hybrid retrieval using semantic search and BM25 keyword search.
-- Combine retrieval rankings using Reciprocal Rank Fusion (RRF).
-- Rerank retrieved chunks with a Cross-Encoder.
-- Extract entities and relationships to build a NetworkX knowledge graph.
-- Retrieve related graph context for questions.
-- Generate answers with Google Gemini and show source filename/page references.
-- Generate AI-powered document insights.
-- Maintain chat history and export conversations as TXT or PDF.
+## Key Features
 
-## Architecture
+### Document Processing
+- Upload and process multiple PDF documents.
+- Extract text and split documents into manageable chunks.
+- Preserve document metadata, including source filenames and page numbers.
 
-1. **PDF processing:** Extract text from uploaded PDFs and split it into chunks with source metadata.
-2. **Embedding and indexing:** Create Gemini embeddings and store document vectors in an in-memory vector store.
-3. **Hybrid retrieval:** Run semantic similarity search and BM25 keyword retrieval, then combine rankings with RRF.
-4. **Reranking:** Use a Cross-Encoder to rerank candidate chunks for the current question.
-5. **Knowledge graph:** Extract entity relationships from document chunks and store them in a NetworkX directed graph.
-6. **Answer generation:** Pass retrieved document chunks, relevant graph context, and conversation history to Gemini. Display source references with the answer.
+### Advanced Hybrid Retrieval
+- Generate document embeddings using Google Gemini.
+- Perform semantic similarity search.
+- Retrieve keyword-based results using BM25.
+- Combine rankings using Reciprocal Rank Fusion (RRF).
+- Improve retrieval relevance with Cross-Encoder reranking.
 
-> This is a graph-enhanced RAG application inspired by knowledge-augmented generation approaches. It is not an implementation of the complete KAG framework.
+### Knowledge Graph Integration
+- Extract entities and relationships from document chunks using Gemini.
+- Build a directed knowledge graph using NetworkX.
+- Store relationship source information, including filenames and page numbers.
+- Retrieve relevant graph context to supplement document-based retrieval.
 
-## Tech Stack
+### AI-Powered Question Answering
+- Generate contextual answers using Google Gemini.
+- Combine retrieved document chunks, graph context, and conversation history.
+- Display source filename and page references.
+- Verify answer grounding and citation references.
 
-- Python
-- Streamlit
-- Google Gemini API
-- LangChain
-- InMemoryVectorStore
-- BM25 (`rank-bm25`)
-- Sentence Transformers / Cross-Encoder
-- NetworkX
-- ReportLab
+### Additional Features
+- AI-generated document insights.
+- Suggested questions based on uploaded documents.
+- Evaluation dashboard for retrieval performance.
+- Chat history and conversation export in TXT and PDF formats.
+
+## System Architecture
+
+The application follows a graph-enhanced RAG pipeline.
+
+1. **PDF Extraction:** Extract text and metadata from uploaded PDF documents.
+2. **Text Chunking:** Divide extracted text into smaller chunks while retaining source information.
+3. **Embedding Generation:** Generate vector embeddings using Google's Gemini embedding model.
+4. **Hybrid Retrieval:** Retrieve relevant chunks using semantic similarity search and BM25 keyword search.
+5. **Rank Fusion:** Combine retrieval results using Reciprocal Rank Fusion.
+6. **Reranking:** Apply a Cross-Encoder to improve the ordering of retrieved chunks.
+7. **Knowledge Graph Construction:** Extract entities and relationships and store them in a NetworkX graph.
+8. **Context Retrieval:** Retrieve relevant graph relationships alongside document chunks.
+9. **Answer Generation:** Pass the retrieved context to Gemini to generate an answer with source references.
+10. **Verification:** Check answer grounding and whether citations match retrieved sources.
+
+## Retrieval Pipeline
+
+```text
+          PDF Documents
+                 |
+                 v
+          Text Extraction
+                 |
+                 v
+            Chunking
+                 |
+          +------+------+
+          |             |
+          v             v
+    Gemini Embeddings   BM25 Search
+          |             |
+          v             v
+    Semantic Search   Keyword Search
+          |             |
+          +------+------+
+                 |
+                 v
+       Reciprocal Rank Fusion
+                 |
+                 v
+        Cross-Encoder Reranking
+                 |
+                 v
+       Relevant Document Chunks
+                 |
+                 +------------------+
+                 |                  |
+                 v                  v
+          Knowledge Graph     Conversation
+             Context            History
+                 |                  |
+                 +--------+---------+
+                          |
+                          v
+                  Gemini LLM
+                          |
+                          v
+                 Generated Answer
+                          |
+                          v
+                Source Verification
+```
+
+## Retrieval Evaluation
+
+The retrieval pipeline was evaluated using a small benchmark containing five questions based on a single PDF document.
+
+The following results compare retrieval performance before and after Cross-Encoder reranking.
+
+| Evaluation Metric | Before Reranking (RRF) | After Reranking |
+|---|---:|---:|
+| Recall@3 | 50% | 95% |
+| Precision@3 | 33.33% | 60% |
+| MRR@3 | 70% | 86.67% |
+
+**Observations:**
+- Recall@3 improved, indicating that more relevant chunks appeared in the top three results.
+- Precision@3 improved, indicating better relevance among the retrieved results.
+- MRR@3 improved, indicating that relevant results were generally ranked higher.
+
+*Note: These results are from a limited five-question benchmark on one document. They demonstrate the observed improvement in this evaluation and should not be interpreted as general performance guarantees.*
+
+## Technology Stack
+
+| Category | Technologies |
+|---|---|
+| Programming Language | Python |
+| Frontend | Streamlit |
+| LLM | Google Gemini |
+| Embeddings | Gemini Embedding Model |
+| RAG Framework | LangChain |
+| Vector Store | InMemoryVectorStore |
+| Keyword Retrieval | BM25 (rank-bm25) |
+| Rank Fusion | Reciprocal Rank Fusion |
+| Reranking | Sentence Transformers Cross-Encoder |
+| Knowledge Graph | NetworkX |
+| PDF Processing | PyPDF |
+| Evaluation | Custom retrieval evaluation |
+| Export | ReportLab |
 
 ## Project Structure
 
 ```text
 AI-Document-QA-Assistant/
+│
+├── .github/
+│   └── workflows/
+│       └── python-ci.yml
+│
 ├── app.py
 ├── pdf_reader.py
 ├── text_splitter.py
@@ -51,30 +153,39 @@ AI-Document-QA-Assistant/
 ├── knowledge_graph.py
 ├── insights.py
 ├── suggestions.py
+│
+├── evaluation.py
+├── evaluation_dataset.json
+│
+├── test_knowledge_graph.py
+├── test_reranker.py
+│
+├── check_models.py
+├── models.txt
 ├── requirements.txt
-├── .env
+├── .gitignore
 └── README.md
 ```
 
-## Setup
+## Installation and Setup
 
 ### 1. Clone the repository
 
 ```bash
-git clone <your-repository-url>
+git clone https://github.com/codeWithKiru/AI-Document-QA-Assistant.git
 cd AI-Document-QA-Assistant
 ```
 
-### 2. Create and activate a virtual environment
+### 2. Create a virtual environment
 
-Windows:
+**Windows:**
 
-```bash
+```powershell
 python -m venv venv
 venv\Scripts\activate
 ```
 
-macOS / Linux:
+**macOS / Linux:**
 
 ```bash
 python3 -m venv venv
@@ -88,7 +199,7 @@ python -m pip install --upgrade pip
 pip install -r requirements.txt
 ```
 
-The Cross-Encoder model may download the first time it is used, so the initial startup can take longer.
+The Cross-Encoder model may download automatically the first time it is used.
 
 ### 4. Configure the Gemini API key
 
@@ -98,7 +209,7 @@ Create a `.env` file in the project root:
 GOOGLE_API_KEY=your_gemini_api_key
 ```
 
-Do not commit `.env` or publish your API key. Add `.env` and `venv/` to `.gitignore`.
+Keep your API key private. Never commit your `.env` file or expose credentials in source code.
 
 ### 5. Run the application
 
@@ -106,29 +217,50 @@ Do not commit `.env` or publish your API key. Add `.env` and `venv/` to `.gitign
 python -m streamlit run app.py
 ```
 
-Open the local URL shown in the terminal.
+Open the local URL displayed in the terminal.
 
-## Usage
+## How to Use
 
-1. Upload one or more PDF files in the sidebar.
-2. Select **Process Documents** and wait for processing to finish.
-3. Review the document dashboard, AI insights, and knowledge graph.
-4. Ask questions using the chat input or Quick AI Actions.
-5. Expand **Retrieved Sources** to inspect the supporting document excerpts and page references.
-6. Export the conversation as a TXT or PDF file when needed.
+1. Launch the Streamlit application.
+2. Upload one or more PDF documents.
+3. Click **Process Documents** and wait for processing to complete.
+4. Explore document insights and the knowledge graph.
+5. Ask questions through the chat interface.
+6. Review retrieved sources and page references.
+7. Export the conversation as a TXT or PDF file.
 
-## Notes and Limitations
+## Running Tests
 
-- The current vector store is `InMemoryVectorStore`; indexed vectors are held in application memory and are not persisted between app restarts.
-- FAISS is not used in the current implementation.
-- Gemini API usage is subject to the quota and rate limits of the configured API account.
-- The quality of answers and graph relationships depends on PDF text extraction, chunking, retrieval, and model output.
-- Upload only documents you are permitted to process. Avoid exposing confidential documents or API keys.
+Run the automated tests using:
+
+```bash
+python -m pytest -v
+```
+
+These tests cover knowledge graph construction, relationship handling, and retrieval functionality.
+
+## Limitations
+
+- The current vector store uses `InMemoryVectorStore`, so indexed vectors are not persisted between application restarts.
+- Knowledge graph retrieval depends on the quality of extracted entities and relationships.
+- Answer quality depends on PDF extraction, chunking, retrieval relevance, and LLM output.
+- Gemini API usage is subject to account quotas and rate limits.
+- Retrieval evaluation currently uses a small, single-document benchmark.
 
 ## Future Improvements
 
 - Persistent vector storage.
-- More robust multi-document source filtering.
-- Improved graph exploration and relationship disambiguation.
-- Automated evaluation of retrieval quality and answer faithfulness.
+- Improved multi-document source filtering.
+- More advanced graph traversal and entity disambiguation.
+- Larger and more diverse retrieval evaluation datasets.
+- More comprehensive automated answer-faithfulness evaluation.
 
+## Project Scope
+
+This project implements an **advanced, graph-enhanced RAG pipeline inspired by Knowledge-Augmented Generation (KAG)** concepts. It is not a complete implementation of the official KAG framework.
+
+## Author
+
+**Kiruthika M E**
+
+GitHub: https://github.com/codeWithKiru
