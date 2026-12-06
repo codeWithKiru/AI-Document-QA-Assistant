@@ -1,5 +1,7 @@
 # AI Document Q&A Assistant
 
+🚀 Live Demo – https://ai-document-app-assistant-2mry2pqbf9jmnzvfzudnjy.streamlit.app/
+
 An intelligent, graph-enhanced Retrieval-Augmented Generation (RAG) application that allows users to upload PDF documents and ask questions using natural language.
 
 Built with **Streamlit, Google Gemini, LangChain, and NetworkX**, the application combines semantic retrieval, keyword search, Reciprocal Rank Fusion (RRF), Cross-Encoder reranking, and knowledge graph context to improve document retrieval and generate source-supported answers.
