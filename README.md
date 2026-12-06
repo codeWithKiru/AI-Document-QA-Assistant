@@ -1,4 +1,6 @@
 # AI Document Q&A Assistant
+- Grounding verification using Gemini as an LLM judge.
+- Citation verification by matching source filenames and page numbers against retrieved documents.
 
 🚀 Live Demo – https://ai-document-app-assistant-2mry2pqbf9jmnzvfzudnjy.streamlit.app/
 
@@ -123,6 +125,8 @@ The following results compare retrieval performance before and after Cross-Encod
 | Recall@3 | 50% | 95% |
 | Precision@3 | 33.33% | 60% |
 | MRR@3 | 70% | 86.67% |
+
+Note: These results are based on a five-question benchmark using one PDF. They demonstrate observed improvements in this evaluation and should not be interpreted as general performance guarantees.
 
 **Observations:**
 - Recall@3 improved, indicating that more relevant chunks appeared in the top three results.
