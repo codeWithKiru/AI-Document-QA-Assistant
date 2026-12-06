@@ -10,18 +10,45 @@ def create_knowledge_graph():
 
 
 def add_relationship(graph, subject, relation, object, filename, page):
-    """Add an entity relationship with source information."""
+    """Store relationships with their individual source references."""
 
     graph.add_node(subject)
     graph.add_node(object)
 
-    if not graph.has_edge(subject, object):
+    source = {
+        "filename": filename,
+        "page": page
+    }
+
+    if graph.has_edge(subject, object):
+        edge = graph[subject][object]
+        edge.setdefault("relationships", [])
+
+        existing = next(
+            (
+                item for item in edge["relationships"]
+                if item["relation"] == relation
+            ),
+            None
+        )
+
+        if existing:
+            if source not in existing["sources"]:
+                existing["sources"].append(source)
+        else:
+            edge["relationships"].append({
+                "relation": relation,
+                "sources": [source]
+            })
+
+    else:
         graph.add_edge(
             subject,
             object,
-            relation=relation,
-            filename=filename,
-            page=page
+            relationships=[{
+                "relation": relation,
+                "sources": [source]
+            }]
         )
 
     return graph
@@ -105,7 +132,7 @@ Document text:
         if not match:
             return []
 
-        
+
 
         relationships = json.loads(match.group())
 
@@ -197,24 +224,28 @@ def retrieve_graph_context(graph, question):
         visited.update(next_frontier)
         frontier = next_frontier
 
-    # Rank relationships, giving priority to closer connections
+    # Rank relationships using their individual source references
     scored_results = []
 
     for (subject, obj), details in relevant_edges.items():
         data = graph.get_edge_data(subject, obj)
 
-        relationship = (
-            f"{subject} --{data.get('relation', 'related_to')}--> {obj}"
-        )
+        for item in data.get("relationships", []):
+            relation = item["relation"]
 
-        score = details["seed_score"] / details["hop"]
+            source_text = "; ".join(
+                f"{source['filename']}, page {source['page']}"
+                for source in item["sources"]
+            )
 
-        scored_results.append((
-            score,
-            f"{relationship} "
-            f"(Source: {data.get('filename', 'Unknown')}, "
-            f"Page: {data.get('page', 'Unknown')})"
-        ))
+            relationship = f"{subject} --{relation}--> {obj}"
+
+            score = details["seed_score"] / details["hop"]
+
+            scored_results.append((
+                score,
+                f"{relationship} (Sources: {source_text or 'Unknown'})"
+            ))
 
     scored_results.sort(key=lambda item: item[0], reverse=True)
 

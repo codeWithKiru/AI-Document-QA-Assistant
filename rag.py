@@ -1,5 +1,5 @@
 import os
-
+import re
 from dotenv import load_dotenv
 
 from langchain_core.documents import Document
@@ -39,8 +39,16 @@ def create_vector_store(chunks):
     # vector_store = FAISS.from_documents(
     vector_store = InMemoryVectorStore.from_documents(documents, embeddings)
 
-    bm25_retriever = BM25Retriever.from_documents(documents)
-    bm25_retriever.k = 10
+    def tokenize_text(text):
+        return re.findall(
+            r"[\w]+(?:[.+#-][\w]+)*|\+\+",
+            text.lower()
+        )
+    bm25_retriever = BM25Retriever.from_documents(
+        documents,
+        preprocess_func=tokenize_text
+    )
+    bm25_retriever.k = 20
 
     vector_store.all_chunks = chunks
     vector_store.bm25_retriever = bm25_retriever
@@ -51,7 +59,7 @@ def create_vector_store(chunks):
 def retrieve_chunks_with_stages(vector_store, question, k=3):
 
     # Semantic search
-    vector_docs = vector_store.similarity_search(question, k=10)
+    vector_docs = vector_store.similarity_search(question, k=20)
 
     # Keyword search
     bm25_docs = vector_store.bm25_retriever.invoke(question)
@@ -99,15 +107,18 @@ def retrieve_chunks_with_stages(vector_store, question, k=3):
         for key in ranked_keys
     ]
 
+
     # Cross-encoder reranking
     rerank_scores = reranker.predict(rerank_pairs)
 
+    scored_results = sorted(
+        zip(rerank_scores, ranked_keys),
+        key=lambda x: x[0],
+        reverse=True
+    )
+
     reranked_keys = [
-        key for score, key in sorted(
-            zip(rerank_scores, ranked_keys),
-            key=lambda x: x[0],
-            reverse=True
-        )
+        key for score, key in scored_results
     ]
 
     reranked_results = [
@@ -119,9 +130,7 @@ def retrieve_chunks_with_stages(vector_store, question, k=3):
         "reranked": reranked_results
     }
 
-
 def retrieve_chunks(vector_store, question, k=3):
-
     results = retrieve_chunks_with_stages(
         vector_store,
         question,

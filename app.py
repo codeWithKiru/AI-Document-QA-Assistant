@@ -1,4 +1,5 @@
 import asyncio
+import re
 
 try:
     asyncio.get_event_loop()
@@ -147,7 +148,7 @@ with st.sidebar:
         # Reset everything related to the current chat
         st.session_state.messages = []
         st.session_state.chat_title = "New Chat"
-        
+
 
         st.session_state.uploaded = False
         st.session_state.vector_store = None
@@ -197,10 +198,15 @@ with st.sidebar:
                         )
 
                 st.session_state.knowledge_graph = graph
-                
+
+                total_relationships = sum(
+                    len(data.get("relationships", []))
+                    for _, _, data in graph.edges(data=True)
+                )
+
                 st.info(
                     f"Knowledge Graph: {graph.number_of_nodes()} entities, "
-                    f"{graph.number_of_edges()} relationships"
+                    f"{total_relationships} relationships"
                 )
                 vector_store = create_vector_store(chunks)
 
@@ -211,7 +217,7 @@ with st.sidebar:
                 st.session_state.total_documents = len(uploaded_files)
                 st.session_state.total_pages = len(pages)
                 st.session_state.total_chunks = len(chunks)
-               
+
 
                 if len(uploaded_files) == 1:
                     st.session_state.chat_title = uploaded_files[0].name
@@ -250,8 +256,8 @@ with st.sidebar:
             )
 
         st.session_state.messages = []
-        
-    
+
+
 
         st.rerun()
 
@@ -289,7 +295,7 @@ with st.sidebar:
 
                     st.session_state.messages = chat["messages"].copy()
                     st.session_state.chat_title = chat["title"]
-                    
+
 
                     st.rerun()
 
@@ -329,6 +335,11 @@ st.subheader(f"📂 {st.session_state.chat_title}")
 if st.session_state.uploaded and hasattr(st.session_state, "knowledge_graph"):
 
     graph = st.session_state.knowledge_graph
+
+    total_relationships = sum(
+        len(data.get("relationships", []))
+        for _, _, data in graph.edges(data=True)
+    )
 
     with st.expander("🔗 View Knowledge Graph", expanded=False):
 
@@ -385,13 +396,15 @@ if st.session_state.uploaded and hasattr(st.session_state, "knowledge_graph"):
 
             # Add relationships
             for subject, obj, data in graph.edges(data=True):
+                for item in data.get("relationships", []):
+                    relation = escape_dot(
+                        item.get("relation", "related_to")
+                    )
 
-                relation = escape_dot(data.get("relation", "related_to"))
-
-                dot += (
-                    f'\n"{node_ids[subject]}" -> "{node_ids[obj]}" '
-                    f'[label="{relation}"];'
-                )
+                    dot += (
+                        f"\n{node_ids[subject]} -> {node_ids[obj]} "
+                        f'[label="{relation}"];'
+                    )
 
             dot += "\n}"
 
@@ -399,7 +412,7 @@ if st.session_state.uploaded and hasattr(st.session_state, "knowledge_graph"):
 
             st.caption(
                 f"Showing {graph.number_of_nodes()} entities and "
-                f"{graph.number_of_edges()} relationships."
+                f"{total_relationships} relationships."
             )
 
         else:
@@ -660,7 +673,7 @@ user_question = st.chat_input(
     disabled=not st.session_state.uploaded
 )
 
-question = selected_prompt if selected_prompt else user_question    
+question = selected_prompt if selected_prompt else user_question
 
 st.divider()
 
@@ -670,7 +683,7 @@ st.divider()
 
 if question:
 
-    
+
 
     if not st.session_state.uploaded:
 
@@ -734,45 +747,63 @@ if question:
                 graph_context=graph_context
             )
 
-                    # -------------------------------
-        # Citation Verification
-        # -------------------------------
 
-        valid_citations = {
-            (source["filename"], str(source["page"]))
-            for source in sources
-        }
+            # Display grounding verification result
 
-        verified = any(
-            f"{filename}, page {page}".lower() in answer.lower()
-            or f"{filename}, page: {page}".lower() in answer.lower()
-            for filename, page in valid_citations
-        )
-
-        if verified:
-            st.success("✅ Citations verified against retrieved sources.")
-        else:
-            st.warning(
-                "⚠️ No matching source citation found. "
-                "Please verify the answer using the retrieved sources."
-            )
-
-        
-            # Display Hallucination Detection Result
             if verification_status == "SUPPORTED":
-                st.success("✅ Answer grounding check passed.")
+                st.success("✅ Answer is supported by retrieved context.")
 
             elif verification_status == "UNSUPPORTED":
-                st.error("⚠️ Unsupported claims detected in the answer.")
+                st.warning("⚠️ Answer contains potentially unsupported information.")
 
             elif verification_status == "NOT_FOUND_IN_CONTEXT":
-                st.info("ℹ️ Requested information was not found in the retrieved context.")
+                st.warning("⚠️ Answer information was not found in the retrieved context.")
 
             elif verification_status == "UNCERTAIN":
-                st.warning("⚠️ Could not confidently verify the answer.")
+                st.warning("⚠️ Grounding verification is uncertain.")
 
             else:
-                st.warning("⚠️ Answer grounding check failed.")
+                st.warning("⚠️ Grounding verification could not be completed.")
+
+            # -------------------------------
+            # Citation Verification
+            # -------------------------------
+
+            normalized_answer = re.sub(r"[*`]", "", answer).casefold()
+            normalized_answer = " ".join(normalized_answer.split())
+
+            verified = False
+
+            for source in sources:
+                if not isinstance(source, dict):
+                    continue
+
+                filename = source.get("filename")
+                page = source.get("page")
+
+                if filename is None or page is None:
+                    continue
+
+                filename_pattern = re.escape(str(filename).casefold())
+
+                citation_pattern = (
+                    filename_pattern
+                    + r"\s*,\s*page\s*:?\s*"
+                    + re.escape(str(page))
+                    + r"\b"
+                )
+
+                if re.search(citation_pattern, normalized_answer):
+                    verified = True
+                    break
+
+            if verified:
+                st.success("✅ Citation reference matched a retrieved source.")
+            else:
+                st.warning(
+                    "⚠️ No matching source citation found. "
+                    "Please verify the answer using the retrieved sources."
+                )
 
 
         assistant_time = datetime.now().strftime("%I:%M %p")
@@ -886,7 +917,7 @@ if st.session_state.messages:
             use_container_width=True
         )
 
-        
+
 
     with col2:
 
